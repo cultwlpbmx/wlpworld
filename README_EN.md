@@ -1,4 +1,4 @@
-# Three-Layer Agent Memory
+# wlpworld
 
 > A filesystem-native, version-controllable **long-memory paradigm for AI agents**.
 >
@@ -109,7 +109,7 @@ This paradigm is not good at:
 ### Option A: Python library (one-line integration for any Python agent)
 
 ```bash
-pip install three-layer-agent-memory   # live on PyPI (wheel+sdist, CLI + templates included)
+pip install wlpworld   # brand name (equivalent to legacy three-layer-agent-memory; same three_layer_memory module)
 # or from source: git clone ... && cd three-layer-agent-memory && pip install -e .
 ```
 

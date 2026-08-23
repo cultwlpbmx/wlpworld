@@ -1,6 +1,6 @@
-# Three-Layer Agent Memory
+# wlpworld
 
-> A filesystem-native, version-controllable **long-memory paradigm for AI agents**.
+> **wlpworld** — 记忆即是认知，认知即是记忆。A filesystem-native, version-controllable **long-memory paradigm for AI agents**（原名 Three-Layer Agent Memory，引擎/PyPI 旧名 `three-layer-agent-memory` 仍可用）。
 >
 > [中文](README.md) | [English](README_EN.md)
 > 让智能体在长任务线里**不丢初心、不稀释记忆、能自我进化**。
@@ -112,7 +112,7 @@
 ### 方式 A：Python library（一行接入任何 Python agent）
 
 ```bash
-pip install three-layer-agent-memory   # 已发布 PyPI（wheel+sdist，含 CLI 与模板）
+pip install wlpworld   # 品牌包名（等价旧名 three-layer-agent-memory，同一模块 three_layer_memory）
 # 或从源码：git clone ... && cd three-layer-agent-memory && pip install -e .
 ```
 

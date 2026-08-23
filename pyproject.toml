@@ -3,8 +3,8 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "three-layer-agent-memory"
-version = "0.8.4"
+name = "wlpworld"
+version = "0.8.5"
 description = "A filesystem-native, version-controllable long-memory paradigm for AI agents. Surface/Middle/Deep layers + recall/writeback/consolidate protocol. Pure Markdown, zero infra, drives agent self-evolution."
 readme = "README.md"
 license = { file = "LICENSE" }
