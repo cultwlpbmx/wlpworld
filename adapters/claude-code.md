@@ -42,31 +42,37 @@ auto-memory 每次开机自动注入，agent 看到"开机必读"就会去读库
 
 skill 让 agent 在节点处**一次调用完成纪律**，而不是靠记得"现在该写中层了"。
 
-## 3. Hooks（可选但推荐，强制纪律）
+## 3. Hooks（可选但推荐）
 
-在 `~/.claude/settings.json` 用 `Stop` hook 在会话结束时提醒：
-
+### 3a. 纪律提醒（最简）
 ```json
-{
-  "hooks": {
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo '【记忆纪律】若本次完成了一个可验证产出 → 调 /memory-library 记中层；若是天结束/重大节点 → 更新表层+追加深层。'"
-          }
-        ]
-      }
-    ]
-  }
-}
+{ "hooks": { "Stop": [ { "matcher": "", "hooks": [
+  { "type": "command",
+    "command": "echo '【记忆纪律】完成了可验证产出→调 /memory-library 记中层；天结束/重大节点→更新表层+追加深层。'" } ] } ] } }
 ```
 
-`Stop` hook 的输出会回到 agent，作为"该不该写记忆"的提醒。这把"靠自觉"升级成"系统提醒"。详见 Claude Code hooks 文档。
+### 3b. 自动 heartbeat（断点续传，推荐）
+`Stop` hook **每轮结束**跑一个薄脚本，把"刚才在做什么"自动写入项目库的
+`.progress/checkpoint.json`——于是**额度用完/会话中断的那一刻，进度已落盘**，下次开机 recall 第 0 步自动恢复。
 
-> 用 `update-config` skill 可帮你写入 settings.json，而不必手改。
+`settings.json`：
+```json
+{ "hooks": { "Stop": [ { "matcher": "", "hooks": [
+  { "type": "command",
+    "command": "python <hook_dir>/checkpoint_hook.py", "timeout": 10 } ] } ] } }
+```
+
+脚本（`hooks/checkpoint_hook.py`，本机示例）做四件事：
+1. 读 stdin 的 hook JSON，取 `transcript_path`（读会话 JSONL）+ `cwd` + `session_id`；
+2. 从 transcript 抽**首条 user 文本**为 task、**末条 assistant 文本**为 `reasoning_snapshot`；
+3. **按 `cwd` 子串映射到项目库**（`library_map.json`，多项目各写各的库）；无映射用默认库；
+4. 库里**已有** in-progress checkpoint → `heartbeat` **续写**（**绝不覆盖**）；没有且本会话**用过工具** → 新建；
+   纯问答不建（避免噪声）。任何异常吞掉、退出码 0（**hook 出错绝不影响会话**）。
+
+> ⚠️ 两个坑：①**hook 命令里别放中文路径**（Windows 命令行 GBK 会弄坏）→ 脚本放 ASCII 路径
+> （如 `~/.claude/hooks/`），库路径写在脚本/map 里。②**settings.json 在会话启动时读** →
+> 改完 hook 从**下一个会话**才生效。
+> 本仓库只提供脚本模板与契约；具体路径/映射按各人环境填。
 
 ## 4. 与 auto-memory 的并行关系
 
@@ -81,5 +87,6 @@ skill 让 agent 在节点处**一次调用完成纪律**，而不是靠记得"�
 - [ ] 在桌面建项目记忆库根（复制 `_template/`）
 - [ ] 在 auto-memory `MEMORY.md` 放指针块
 - [ ] 安装 `/memory-library` skill
-- [ ] （可选）配 `Stop` hook 做纪律提醒
+- [ ] （可选）配 `Stop` hook 做纪律提醒（3a）
+- [ ] （推荐）配 `Stop` hook 自动 heartbeat 断点续传（3b）——防额度断档丢进度
 - [ ] 第一次开工：执行 recall 4 步，记第一篇中层，追加深层首节

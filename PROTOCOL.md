@@ -19,6 +19,7 @@
 
 执行顺序：
 
+0. **先读 `.progress/checkpoint.json`（若存在且 `status: in_progress`）** → 上一次会话**未完成**的进度（在做什么、已完成哪些步、剩余哪些步）。若存在未竟会话，**优先从中断点续上**，再往下走。（断点续传层，见 §检查点 2 与 `INTEGRATION.md`。）
 1. 读 `表层/00-项目总览.md` → 找回目的、宗旨、哲学、固定偏好
 2. 读 `表层/01-待完成任务.md` → 知道现在该做什么、卡在哪、优先级
 3. 读 `表层/02-未知与开放问题.md`（若存在）→ 知道哪些事自己还没搞清楚，避免"以为懂了其实不懂"
@@ -49,6 +50,26 @@
 3. 在 `中层/INDEX-任务流水.md` **顶部**插一行指针：`| 日期 | 文件名 | 一句话 |`
 
 **粒度**：一个"阶段"= 一次可独立验证的产出（一个版本、一组反馈修复、一个模块上线）。不是每次对话都记，也不是攒一周才记。
+
+---
+
+## 断点续传层（resume layer，非正式第四层）
+
+三个检查点记录的是**已完成**的工作（中层）与**慢变**的固化结论（表层/深层）。但若会话在
+"做完一个阶段之前"中断——额度耗尽、网络断开、进程被杀——那一段**进行中**的工作会丢。
+
+`.progress/checkpoint.json` 补上这一环：
+
+- 位置：`<项目库>/.progress/checkpoint.json`（**原子写**，`os.replace`）。
+- 内容：本次会话在做什么、已完成步、当前步、剩余步、上下文备注、推理快照、最后心跳时间。
+- 写入时机：`create_checkpoint`（开始）→ `heartbeat`（每步 / 每 30s）→ `complete_step`（每完成一步）→
+  `finish_checkpoint`（阶段 writeback **完成后**，移入 `.progress/archive/`）。
+- 读取时机：**检查点 1 的第 0 步**（开机先看有没有未竟会话）。
+- 它是**临时工作区，不是第四层**：已完成的工作仍走正常的 writeback 落中层；checkpoint 只防"进行中"的进度丢失。
+  **线索而非状态机**：恢复时可从中断点续上，也可在产物无效时从头重来。
+
+CLI：`memory_adapter.py checkpoint start|heartbeat|step|restore|finish`；
+MCP：`three_layer_checkpoint_*`；库：`Memory.start_checkpoint/heartbeat/complete_step/finish/restore`。
 
 ---
 

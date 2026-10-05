@@ -338,6 +338,83 @@ def cmd_activate(args) -> int:
     return 0
 
 
+def cmd_checkpoint(args) -> int:
+    """checkpoint start|heartbeat|step|restore|finish <memory_dir>
+
+    断点续传：记录"进行中"的进度到 .progress/checkpoint.json（原子写）。
+    解决会话中断 / 额度断档导致的进度丢失。recall() 会自动读取并置顶展示。
+    """
+    from three_layer_memory.checkpoint import (
+        create_checkpoint, heartbeat as cp_heartbeat, complete_step,
+        finish_checkpoint, restore_checkpoint, restore_summary,
+    )
+    d = args.memory_dir
+
+    if args.cp_cmd == "start":
+        steps = args.step or []
+        cp = create_checkpoint(d, task=args.task, agent=args.agent, steps=steps)
+        print(f"[checkpoint] started: {cp['session_id'][:8]} task={cp['task']!r} "
+              f"agent={cp['agent']} current={cp['current_step']!r}")
+        return 0
+
+    if args.cp_cmd == "heartbeat":
+        cp = cp_heartbeat(
+            d,
+            current_step=args.current_step or "",
+            context_notes=args.note or "",
+            reasoning_snapshot=args.reasoning or "",
+        )
+        if not cp:
+            print("[checkpoint] no active checkpoint — run 'checkpoint start' first",
+                  file=sys.stderr)
+            return 2
+        print(f"[checkpoint] heartbeat ok — current={cp['current_step']!r} "
+              f"done={len(cp['completed_steps'])} pending={len(cp['pending_steps'])}")
+        return 0
+
+    if args.cp_cmd == "step":
+        cp = complete_step(d, args.step_name, context_notes=args.note or "")
+        if not cp:
+            print("[checkpoint] no active checkpoint", file=sys.stderr)
+            return 2
+        print(f"[checkpoint] step done: {args.step_name!r} → current={cp['current_step']!r}")
+        return 0
+
+    if args.cp_cmd == "restore":
+        cp = restore_checkpoint(d, stale_threshold_min=args.stale_min)
+        if not cp:
+            print("[checkpoint] no interrupted session to restore")
+            return 0
+        print(restore_summary(cp))
+        return 0
+
+    if args.cp_cmd == "finish":
+        cp = finish_checkpoint(d)
+        if not cp:
+            print("[checkpoint] no active checkpoint", file=sys.stderr)
+            return 2
+        print(f"[checkpoint] finished + archived: {cp['session_id'][:8]}")
+        return 0
+    return 2
+
+
+def cmd_integrity(args) -> int:
+    """integrity attest|verify <memory_dir>
+
+    完整性账本：append-only 哈希链，记录每次全库清单；verify 比对实时文件，
+    报出改动/新增/**删除**，并检出历史 entry 被改写（链断）。防误删/防篡改。
+    """
+    from three_layer_memory.integrity import attest, verify_report
+    if args.ig_cmd == "attest":
+        e = attest(args.memory_dir, agent=args.agent, note=args.note or "")
+        print(f"[integrity] attested {len(e['files'])} files, chain={e['chain'][:12]}…")
+        return 0
+    if args.ig_cmd == "verify":
+        print(verify_report(args.memory_dir))
+        return 0
+    return 2
+
+
 def cmd_graph(args) -> int:
     """graph build|summary|query <memory_dir>"""
     if args.graph_cmd == "build":
@@ -541,6 +618,48 @@ def main(argv=None) -> int:
     pa.add_argument("--context", default="", help="what the agent is about to do (natural language)")
     pa.add_argument("--files", default=None, help="space-separated file names the agent will touch")
     pa.set_defaults(func=cmd_activate)
+
+    # checkpoint subcommands（断点续传）
+    pck = sub.add_parser("checkpoint",
+                         help="resume layer: record in-progress work (survives interruption)")
+    pck_sub = pck.add_subparsers(dest="cp_cmd", required=True)
+    pck_start = pck_sub.add_parser("start", help="begin a checkpoint for the current work session")
+    pck_start.add_argument("memory_dir")
+    pck_start.add_argument("--task", required=True, help="what this session is doing")
+    pck_start.add_argument("--agent", default="unknown", help="which agent (e.g. claude-code)")
+    pck_start.add_argument("--step", action="append", help="a step (repeatable)")
+    pck_start.set_defaults(func=cmd_checkpoint)
+    pck_hb = pck_sub.add_parser("heartbeat", help="update progress (call per step / every 30s)")
+    pck_hb.add_argument("memory_dir")
+    pck_hb.add_argument("--current-step", dest="current_step", default="", help="what you're on now")
+    pck_hb.add_argument("--note", default="", help="free-text context note")
+    pck_hb.add_argument("--reasoning", default="", help="snapshot of current reasoning")
+    pck_hb.set_defaults(func=cmd_checkpoint)
+    pck_st = pck_sub.add_parser("step", help="mark a step completed and advance")
+    pck_st.add_argument("memory_dir")
+    pck_st.add_argument("step_name")
+    pck_st.add_argument("--note", default="")
+    pck_st.set_defaults(func=cmd_checkpoint)
+    pck_rs = pck_sub.add_parser("restore", help="print the interrupted-session recovery summary")
+    pck_rs.add_argument("memory_dir")
+    pck_rs.add_argument("--stale-min", dest="stale_min", type=int, default=5,
+                        help="treat a checkpoint as interrupted after N minutes idle (default 5)")
+    pck_rs.set_defaults(func=cmd_checkpoint)
+    pck_fi = pck_sub.add_parser("finish", help="finish + archive the checkpoint (after writeback)")
+    pck_fi.add_argument("memory_dir")
+    pck_fi.set_defaults(func=cmd_checkpoint)
+
+    # integrity subcommands（防篡改账本）
+    pig = sub.add_parser("integrity", help="tamper-evident ledger: attest / verify")
+    pig_sub = pig.add_subparsers(dest="ig_cmd", required=True)
+    pig_at = pig_sub.add_parser("attest", help="append a hash-chain attest of all files")
+    pig_at.add_argument("memory_dir")
+    pig_at.add_argument("--agent", default="unknown")
+    pig_at.add_argument("--note", default="")
+    pig_at.set_defaults(func=cmd_integrity)
+    pig_vf = pig_sub.add_parser("verify", help="verify chain + compare live files to last attest")
+    pig_vf.add_argument("memory_dir")
+    pig_vf.set_defaults(func=cmd_integrity)
 
     # graph subcommands
     pg = sub.add_parser("graph", help="cognitive graph: build/query the entity-relation graph")

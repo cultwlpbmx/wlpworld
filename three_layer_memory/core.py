@@ -113,6 +113,7 @@ class RecallResult:
     recent_middle: list[dict] = field(default_factory=list)  # {date, file, summary, tags?}
     last_deep: str = ""
     global_deep: str = ""
+    interrupted: str = ""   # 中断会话恢复摘要（来自 .progress/checkpoint.json）；非空=有未竟进度
     token_estimate: int = 0
     locale: str = "zh"
 
@@ -124,7 +125,11 @@ class RecallResult:
         preserving the most informative leading content.
         """
         chars_budget = int(budget * 2.5)
-        parts = [
+        parts = []
+        # 中断会话摘要置顶——恢复"上次做到哪"优先于常规 recall
+        if self.interrupted:
+            parts.append(("# Interrupted session (resume here)", self.interrupted))
+        parts += [
             ("# Surface — overview", self.overview),
             ("# Surface — todo", self.todo),
             ("# Surface — unknowns", self.unknowns),
@@ -377,7 +382,8 @@ class Memory:
     # ---- recall (checkpoint 1) -----------------------------------------------
 
     def recall(self, *, tag: Optional[str] = None,
-               budget: int = 4000, recent_n: int = 2) -> RecallResult:
+               budget: int = 4000, recent_n: int = 2,
+               checkpoint: bool = True) -> RecallResult:
         """Load the six protocol sections into a structured RecallResult.
 
         Maps to `on_session_start`. The result already contains the three
@@ -401,6 +407,17 @@ class Memory:
         global_deep_path = Path.home() / ".agent-memory" / "global-deep" / "global-reflection.md"
         global_deep = _last_deep_section(global_deep_path) if global_deep_path.exists() else ""
 
+        # 中断会话恢复（断点续传）：读 .progress/checkpoint.json，若有未竟进度 → 置顶
+        interrupted = ""
+        if checkpoint:
+            try:
+                from .checkpoint import restore_checkpoint, restore_summary
+                cp = restore_checkpoint(self.root)
+                if cp:
+                    interrupted = restore_summary(cp)
+            except Exception:
+                interrupted = ""  # checkpoint 是线索不是硬依赖，读失败不阻断 recall
+
         result = RecallResult(
             overview=overview,
             todo=todo,
@@ -408,12 +425,48 @@ class Memory:
             recent_middle=recent_middle,
             last_deep=last_deep,
             global_deep=global_deep,
+            interrupted=interrupted,
             locale="en" if self.is_en else "zh",
         )
         result.token_estimate = sum(
-            _estimate_tokens(x) for x in (overview, todo, unknowns, last_deep, global_deep)
+            _estimate_tokens(x) for x in (overview, todo, unknowns, last_deep,
+                                          global_deep, interrupted)
         ) + sum(_estimate_tokens(r.get("summary", "")) for r in recent_middle)
         return result
+
+    # ---- checkpoint layer (断点续传) -----------------------------------------
+    # 薄封装 checkpoint.py；让对象 API 一致（recall 已自动恢复，这里给主动写入）。
+
+    def start_checkpoint(self, *, task: str, agent: str = "unknown",
+                         steps: list[str] | None = None) -> dict:
+        """开始一次工作会话 checkpoint（记录"进行中"的进度）。"""
+        from .checkpoint import create_checkpoint
+        return create_checkpoint(self.root, task=task, agent=agent, steps=steps)
+
+    def heartbeat(self, **kw) -> Optional[dict]:
+        """更新当前 checkpoint 的进度（每步/每 30s 调一次）。"""
+        from .checkpoint import heartbeat as _hb
+        return _hb(self.root, **kw)
+
+    def complete_step(self, step: str, **kw) -> Optional[dict]:
+        """标记一步完成并推进到下一步。"""
+        from .checkpoint import complete_step as _cs
+        return _cs(self.root, step, **kw)
+
+    def finish_checkpoint(self):
+        """收尾：把 checkpoint 移入归档（writeback 完成后调）。"""
+        from .checkpoint import finish_checkpoint as _fc
+        return _fc(self.root)
+
+    def restore_checkpoint(self, *, stale_threshold_min: int = 5) -> Optional[dict]:
+        """读当前中断会话的 checkpoint（供显式恢复）。"""
+        from .checkpoint import restore_checkpoint as _rc
+        return _rc(self.root, stale_threshold_min=stale_threshold_min)
+
+    def restore_summary(self, cp: dict) -> str:
+        """把 checkpoint 渲染成可读恢复摘要。"""
+        from .checkpoint import restore_summary as _rs
+        return _rs(cp)
 
     def _tagged_index_rows(self, tag: str, limit: int) -> list[dict]:
         """INDEX rows whose corresponding task files contain the given #tag."""
@@ -592,6 +645,20 @@ class Memory:
                 v.append(f"WARN: tags line missing in {fname} (add '- **tags**: #... for associative recall)")
             if not _AGENT_LINE_RE.search(content):
                 v.append(f"WARN: agent signature missing in {fname} (add '- **agent**: <name> to identify the writer)")
+
+        # integrity ledger: chain intact? no files deleted since last attest?
+        try:
+            from .integrity import verify as _integrity_verify
+            iv = _integrity_verify(self.root)
+            if not iv.get("chain_ok", True):
+                v.append("ERROR: integrity ledger chain broken — a past attest line was "
+                         "edited/deleted (tamper evidence). See .integrity/ledger.jsonl")
+            if iv.get("deleted"):
+                v.append("WARN: integrity ledger reports DELETED files since last attest "
+                         f"({', '.join(iv['deleted'][:5])}) — possible accidental deletion; "
+                         "check git/snapshots")
+        except Exception:
+            pass  # 账本缺失/损坏不阻断 validate（它是附加证据层）
 
         return ValidationResult(ok=len([x for x in v if x.startswith("ERROR")]) == 0,
                                  violations=v)

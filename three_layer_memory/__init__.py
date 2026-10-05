@@ -79,6 +79,12 @@ from .checkpoint import (
     restore_checkpoint,
     restore_summary,
 )
+from .integrity import (
+    attest as integrity_attest,
+    verify as integrity_verify,
+    verify_report as integrity_report,
+    manifest as integrity_manifest,
+)
 
 __version__ = "0.8.5"
 
@@ -102,6 +108,10 @@ __all__ = [
     "finish_checkpoint",
     "restore_checkpoint",
     "restore_summary",
+    "integrity_attest",
+    "integrity_verify",
+    "integrity_report",
+    "integrity_manifest",
     "build_graph",
     "load_graph",
     "query_entities",

@@ -66,6 +66,14 @@ from three_layer_memory.cloud_sync import sync_status as s_status, sync_push as 
 from three_layer_memory.oss_sync import OSSSync, oss_sync_report
 from three_layer_memory.auto_sync import AutoSync
 from three_layer_memory.sync_coordinator import SyncCoordinator
+from three_layer_memory.checkpoint import (
+    create_checkpoint as cp_create, heartbeat as cp_heartbeat,
+    complete_step as cp_step, finish_checkpoint as cp_finish,
+    restore_checkpoint as cp_restore, restore_summary as cp_summary,
+)
+from three_layer_memory.integrity import (
+    attest as ig_attest, verify as ig_verify, verify_report as ig_report,
+)
 
 
 mcp = FastMCP("three-layer-agent-memory")
@@ -94,10 +102,80 @@ def three_layer_recall(project_dir: str, tag: str | None = None,
         "recent_middle": r.recent_middle,
         "last_deep": r.last_deep,
         "global_deep": r.global_deep,
+        "interrupted": r.interrupted,
         "token_estimate": r.token_estimate,
         "locale": r.locale,
         "prompt_block": r.as_prompt_block(budget=budget),
     }
+
+
+@mcp.tool()
+def three_layer_checkpoint_start(project_dir: str, task: str,
+                                 agent: str = "unknown",
+                                 steps: list[str] | None = None) -> dict:
+    """Start a resume-layer checkpoint for the current work session (survives
+    interruption / quota exhaustion). Records in-progress work to
+    .progress/checkpoint.json. Call when beginning non-trivial work.
+
+    `task`: what this session is doing. `steps`: optional ordered step list.
+    """
+    return cp_create(project_dir, task=task, agent=agent, steps=steps)
+
+
+@mcp.tool()
+def three_layer_checkpoint_heartbeat(project_dir: str, current_step: str = "",
+                                     context_notes: str = "",
+                                     reasoning_snapshot: str = "") -> dict:
+    """Update the active checkpoint's progress (call per step / every 30s).
+    Only provided fields are updated. Returns the checkpoint, or {} if none.
+    """
+    cp = cp_heartbeat(project_dir, current_step=current_step,
+                      context_notes=context_notes,
+                      reasoning_snapshot=reasoning_snapshot)
+    return cp or {}
+
+
+@mcp.tool()
+def three_layer_checkpoint_step(project_dir: str, step: str,
+                                context_notes: str = "") -> dict:
+    """Mark a step completed and advance to the next pending step."""
+    return cp_step(project_dir, step, context_notes=context_notes) or {}
+
+
+@mcp.tool()
+def three_layer_checkpoint_restore(project_dir: str,
+                                   stale_threshold_min: int = 5) -> dict:
+    """Read the interrupted session (if any) for recovery. Returns
+    {interrupted: <summary str>} — non-empty means a prior session was interrupted
+    while doing something; resume from it. Empty means nothing to resume.
+    """
+    cp = cp_restore(project_dir, stale_threshold_min=stale_threshold_min)
+    return {"interrupted": cp_summary(cp) if cp else ""}
+
+
+@mcp.tool()
+def three_layer_checkpoint_finish(project_dir: str) -> dict:
+    """Finish + archive the active checkpoint. Call after writeback (middle-layer
+    record) is done. Returns the archived checkpoint, or {} if none."""
+    return cp_finish(project_dir) or {}
+
+
+@mcp.tool()
+def three_layer_integrity_attest(project_dir: str, agent: str = "unknown",
+                                 note: str = "") -> dict:
+    """Append a tamper-evident attest to the integrity ledger
+    (.integrity/ledger.jsonl): a hash of every memory file, chained to the
+    previous attest. Call periodically (e.g. at consolidate) so later changes are
+    detectable. Returns the new ledger entry."""
+    return ig_attest(project_dir, agent=agent, note=note)
+
+
+@mcp.tool()
+def three_layer_integrity_verify(project_dir: str) -> dict:
+    """Verify the integrity ledger: is the chain intact, and which files changed /
+    were added / were DELETED since the last attest. A deleted file is the
+    accidental-deletion signal. Returns {ok, chain_ok, changed, added, deleted, ...}."""
+    return ig_verify(project_dir)
 
 
 @mcp.tool()

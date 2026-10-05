@@ -60,9 +60,12 @@
 
 ## 协议（agent 必须遵守的 3 个检查点）
 
-1. **开机 / 任务开始** → recall：读表层总览 → 待办 → 未知与开放问题（若有）→ 中层最近 1–2 条 → 深层末尾 → 全局深层末尾（若配置）。
+1. **开机 / 任务开始** → recall：**先看 `.progress/checkpoint.json`（有未竟会话则续上）** → 读表层总览 → 待办 → 未知与开放问题（若有）→ 中层最近 1–2 条 → 深层末尾 → 全局深层末尾（若配置）。
 2. **阶段任务完成** → writeback：在中层新建一篇任务记录（含 **agent 签名** + tags 行），并在 INDEX 置顶插指针。
 3. **每天结束 / 重大节点** → consolidate：更新表层待办与摘要，**从中层提炼重复模式为经验法则**，在深层**追加**一段反思（含 agent 签名 + 现状审视/优化方案/隐患/预期）。若法则跨项目通用，同时写入全局深层。
+
+> **断点续传层**（`.progress/checkpoint.json`，非第四层）：长任务进行中调 `checkpoint start/heartbeat/step` 记进度，中断（额度耗尽/掉线）后下次 `recall` 自动恢复。CLI `checkpoint ...`、MCP `three_layer_checkpoint_*`。
+> **完整性账本**（`.integrity/ledger.jsonl`，append-only 哈希链）：`integrity attest` 记全库清单，`integrity verify` 检出静默改动 / 新增 / **删除**（误删信号）+ 历史被改写（链断）。这是纯 Markdown 的**防篡改**补充，独立于 git。CLI `integrity attest|verify`、MCP `three_layer_integrity_*`。
 
 详见 [`PROTOCOL.md`](PROTOCOL.md)。
 

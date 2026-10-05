@@ -15,6 +15,12 @@ This is NOT a fourth formal layer — it is a temporary working area. Completed
 work still goes through the normal writeback (middle-layer record). Checkpoint
 only prevents loss of in-flight progress.
 
+Wiring (2026-10-05): this module is now connected — `Memory.recall()` auto-restores
+an interrupted checkpoint into `RecallResult.interrupted` (surfaced at the top of
+`as_prompt_block`), and it is exposed via CLI (`memory_adapter.py checkpoint ...`)
+and MCP (`three_layer_checkpoint_*`). `Memory.start_checkpoint/heartbeat/complete_step/
+finish_checkpoint/restore_checkpoint` are thin wrappers over this module.
+
 Offline-first: local file, no network dependency.
 Idempotent: checkpoint is a *clue*, not a state machine — resume can continue
 from the interrupted point or restart from scratch.

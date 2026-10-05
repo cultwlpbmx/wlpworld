@@ -9,8 +9,9 @@
 
 | Hook | 触发时机 | 应执行 | 对应检查点 |
 |---|---|---|---|
-| `on_session_start` | 会话开始 / 任务接入 | recall 6 步：读表层总览→待办→未知区→中层近 1–2 条→深层末尾→全局深层末尾 | recall |
-| `on_milestone` | 一个可独立验证的产出完成 | writeback：新建中层任务记录（含 tags 行）+ INDEX 置顶插指针 | writeback |
+| `on_session_start` | 会话开始 / 任务接入 | 先看 `.progress/checkpoint.json`（有未竟会话则续上）→ recall 6 步：读表层总览→待办→未知区→中层近 1–2 条→深层末尾→全局深层末尾 | recall |
+| `on_progress` | 每步 / 每 ~30s（长任务） | heartbeat：更新 `.progress/checkpoint.json` 的当前步/已完成/备注——防"进行中"的工作在中断时丢失 | 断点续传层 |
+| `on_milestone` | 一个可独立验证的产出完成 | writeback：新建中层任务记录（含 tags 行）+ INDEX 置顶插指针 + `finish_checkpoint`（归档该次会话的 checkpoint） | writeback |
 | `on_day_end` | 每天结束 / 重大节点 | consolidate：更新表层待办/摘要 + 提炼中层重复模式 + 深层追加四节反思 + 跨项目法则写入全局深层 | consolidate |
 
 输入/输出契约：
@@ -51,7 +52,17 @@ Claude Code 没有"任务完成/每天结束"的内置 hook 触发器，但有�
 
 1. **auto-memory 指针**：在 `~/.claude/projects/<proj>/memory/MEMORY.md` 放一行指针 + 使用说明，每次开机自动注入上下文，提醒 agent 去读本库。这实现 `on_session_start` 的"去读库"动作。
 2. **Skill**：把 recall/writeback/consolidate 三个检查点封装成一个 `/memory-library` skill，agent 在节点处显式调用。
-3. **Hooks**（settings.json）：用 `Stop` / `PostToolUse` 等事件触发 writeback/consolidate 提醒。可选但推荐。
+3. **Hooks**（settings.json）：用 `Stop` 事件在每轮结束时**自动 heartbeat**（写 `.progress/checkpoint.json`，捕获"刚才在做什么"），把中断/额度断档导致的进度丢失降到最小。可选但推荐（见下）。
+
+### 断点续传在 Claude Code 上（防额度断档丢进度）
+
+`Stop` hook 每轮触发，调一个薄脚本 `tools/checkpoint_hook.py`：定位当前活跃项目库 →
+若有 in-progress checkpoint → `heartbeat(...)` 并把**本轮最后一条 assistant 消息摘要**
+写进 `reasoning_snapshot`。于是"额度用完了"的那一刻，进度已经落盘——
+下次开机检查点 1 第 0 步读 `.progress/checkpoint.json`，即可从中断点续上。
+
+> 行为可调：**只提醒**（hook 仅 echo 一句，不写盘，最安全）／**自动写 heartbeat + 末轮摘要**（真自动捕获）。
+> 推荐先"只提醒"跑通链路，再切自动写。
 
 详见 `adapters/claude-code.md`。
 
