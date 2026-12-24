@@ -169,10 +169,9 @@ class AutoSync:
             return {"error": "no api_key"}
         try:
             import urllib.request, json as _json
-            # NOTE: the current server sync endpoints still require ?api_key=;
-            # sending it over HTTPS (default cloud_server) avoids plaintext leak.
-            # Once the server accepts Authorization for sync too, drop the query.
-            url = f"{self.cloud_server}/api/user/project/{self.memory.root.name}/sync/{direction}?api_key={self.api_key}"
+            # API key goes in the Authorization header (2026-12-24: server now
+            # accepts Bearer for sync endpoints; ?api_key= is only legacy fallback).
+            url = f"{self.cloud_server}/api/user/project/{self.memory.root.name}/sync/{direction}"
             req = urllib.request.Request(url, method="POST",
                                          headers={"Authorization": f"Bearer {self.api_key}"})
             with urllib.request.urlopen(req, timeout=60) as resp:

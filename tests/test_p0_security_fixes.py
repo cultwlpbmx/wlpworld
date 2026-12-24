@@ -178,6 +178,30 @@ def test_auto_sync_api_key_only_pushes_and_pulls(monkeypatch, tmp_path):
     assert m.force_pull() == {"ok": True, "direction": "pull"}
 
 
+def test_auto_sync_cloud_sync_sends_api_key_in_header_not_query(monkeypatch, tmp_path):
+    import urllib.request
+    lib = _make_lib(tmp_path / "lib")
+    monkeypatch.setattr(AutoSync, "_verify_api_key", lambda self: {"user_id": 1})
+    captured = {}
+
+    class _Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"ok": true}'
+
+    def fake_urlopen(req, timeout=0):
+        captured["url"] = req.full_url
+        captured["headers"] = {k.lower(): v for k, v in req.header_items()}
+        return _Resp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    m = AutoSync(Memory(lib), api_key="tlam_sk_test")
+    assert m._cloud_sync("push") == {"ok": True}
+    assert "api_key=" not in captured["url"]
+    assert captured["url"].startswith("https://")
+    assert captured["headers"].get("authorization") == "Bearer tlam_sk_test"
+
+
 # ---------- MCP server fixes ----------
 
 def _load_mcp():
