@@ -1,5 +1,10 @@
 # wlpworld
 
+[![PyPI version](https://img.shields.io/pypi/v/wlpworld?color=8FC8F0)](https://pypi.org/project/wlpworld/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://pypi.org/project/wlpworld/)
+[![MCP tools: 27](https://img.shields.io/badge/MCP-27%20tools-8FC8F0)](examples/mcp_server.py)
+
 > A filesystem-native, version-controllable **long-memory paradigm for AI agents**.
 >
 > [中文](README.md) | [English](README_EN.md)
@@ -13,7 +18,17 @@
 
 A **universal long-memory paradigm for any AI agent**. It takes "memory" out of the model context window and externalizes it into a three-layer Markdown structure on disk, with a lightweight protocol governing when each layer is read and written.
 
+![wlpworld terminal demo](docs/assets/demo.gif)
+
 It is not a database, not RAG, not a vector store. It is the **minimal persistable form of a cognitive architecture**:
+
+## What's New in 0.9.0
+
+- **`pip install wlpworld` now ships 0.9.0** — the first PyPI release with the full reliability layer.
+- **Resume checkpoints** (`.progress/checkpoint.json`): an interrupted session (quota, disconnect, killed process) is recovered automatically on the next `recall()`. In Claude Code a `Stop` hook can heartbeat every turn.
+- **Integrity ledger** (`.integrity/ledger.jsonl`): append-only SHA-256 hash chain over the memory files; `integrity_verify()` detects silent changes, deletions, and rewritten history.
+- **27 MCP tools** (core + checkpoint + integrity + cognitive features + OSS/GitHub sync + revisit) so Claude Code, Codex and Cursor can share one memory library.
+- **Cloud sync / console / all features are currently free** (no paid tiers; see [Commercial](#commercial)).
 
 | Cognitive Science Concept | Paradigm Equivalent | Physical Form |
 |---|---|---|
@@ -115,9 +130,21 @@ pip install wlpworld   # brand name (equivalent to legacy three-layer-agent-memo
 
 ```bash
 # Bundled CLI (works right after pip install)
-python -m three_layer_memory init /path/to/project-memory    # scaffold
-python -m three_layer_memory recall /path/to/project-memory  # boot-time recall
+python -m three_layer_memory init /path/to/project-memory --locale en  # scaffold
+python -m three_layer_memory log /path/to/project-memory --version V0.1 --summary "first task" --agent claude-code
+python -m three_layer_memory recall /path/to/project-memory            # boot-time recall
 ```
+
+```python
+# Resume layer + integrity ledger are available from the library API
+from three_layer_memory import Memory, integrity_attest, integrity_verify
+m = Memory("/path/to/my-project-memory")
+m.start_checkpoint(task="wire auth", agent="claude-code")
+integrity_attest("/path/to/my-project-memory", agent="claude-code")
+assert integrity_verify("/path/to/my-project-memory")["chain_ok"]
+```
+
+> The full `memory_adapter.py` CLI (checkpoint / integrity / graph / revisit subcommands) lives in [`examples/memory_adapter.py`](examples/memory_adapter.py); the zero-dependency package CLI ships the six core commands.
 
 ```python
 from three_layer_memory import Memory, init, snapshot

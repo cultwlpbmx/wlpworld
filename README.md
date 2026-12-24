@@ -1,5 +1,10 @@
 # wlpworld
 
+[![PyPI version](https://img.shields.io/pypi/v/wlpworld?color=8FC8F0)](https://pypi.org/project/wlpworld/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://pypi.org/project/wlpworld/)
+[![MCP tools: 27](https://img.shields.io/badge/MCP-27%20tools-8FC8F0)](examples/mcp_server.py)
+
 > **wlpworld** — 记忆即是认知，认知即是记忆。A filesystem-native, version-controllable **long-memory paradigm for AI agents**（原名 Three-Layer Agent Memory，引擎/PyPI 旧名 `three-layer-agent-memory` 仍可用）。
 >
 > [中文](README.md) | [English](README_EN.md)
@@ -28,6 +33,8 @@
 | 联想记忆（场景触发相关记忆） | 标签联想回溯 | `--tag` 参数按标签过滤 |
 | 跨项目记忆迁移 | 全局深层库 | `~/.agent-memory/global-deep/` |
 | 元认知边界（知道不知道什么） | 未知与开放问题 | `表层/02-未知与开放问题.md` |
+
+![wlpworld 终端演示](docs/assets/demo.gif)
 
 ## 为什么需要它
 
@@ -121,6 +128,14 @@
 - 无文件系统访问的纯沙箱 agent（需要 adapter 改用远端存储）
 
 **诚实的边界**：本范式只强制**机制**（何时读/写哪一层、用哪个模板），**不强制反思质量**。深层四节写得多深，取决于模型反思能力——**模型越弱，进化越慢**。弱模型会把深层写成流水账，进化闭环退化为"记日记"。提炼协议（N≥2 才提炼、证据链强制）是对策，但不是根治——它防"随意提炼"，不防"提炼不出"。它不与 RAG/向量检索冲突——后者解决"找相关知识"，本范式解决"保持方向与自我"，可叠加。全局深层、标签、归档、未知区都是**可选增强**，核心四条不变约束不变。
+
+## 0.9.0 新增
+
+- **`pip install wlpworld` 现在安装的是 0.9.0**——首个带完整可靠性层的 PyPI 正式版本。
+- **断点续传**（`.progress/checkpoint.json`）：额度耗尽 / 断线 / 进程被杀后，下次 `recall()` 自动恢复未竟进度；Claude Code 可用 `Stop` hook 每轮自动 heartbeat。
+- **完整性账本**（`.integrity/ledger.jsonl`）：append-only SHA-256 哈希链；`integrity_verify()` 检出静默改动、误删与历史被改写。
+- **27 个 MCP tool**（核心 + checkpoint + integrity + 认知功能 + OSS/GitHub 同步 + revisit），Claude Code / Codex / Cursor 共享同一份记忆库。
+- **云端同步 / 控制台等全部功能当前免费**（无付费套餐，见[商业化](#商业化)）。
 
 ## 快速开始
 

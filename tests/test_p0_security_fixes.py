@@ -205,6 +205,7 @@ def test_auto_sync_cloud_sync_sends_api_key_in_header_not_query(monkeypatch, tmp
 # ---------- MCP server fixes ----------
 
 def _load_mcp():
+    pytest.importorskip("mcp", reason="optional MCP extra is not installed")
     path = ROOT / "examples" / "mcp_server.py"
     spec = importlib.util.spec_from_file_location("wlp_mcp_server_under_test", path)
     mod = importlib.util.module_from_spec(spec)
