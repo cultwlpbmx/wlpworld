@@ -48,7 +48,7 @@ This paradigm counters that with an externalized, stability-layered memory body.
 │   ├── INDEX-task-log.md      # Timeline index, new entries prepended
 │   ├── YYYY-MM-DD_<version-or-topic>_<short>.md
 │   ├── _task-template.md       # Kept for copying
-│   └── archive/               # Archive zone (compressed to summary rows when >20 entries)
+│   └── archive/               # Archive zone (archived per protocol when >20 entries; manual/agent-run, not automatic)
 └── Deep/                      # Reflection. AI examination beyond normal human cognition.
     └── AI-deep-reflection.md   # Appended by date section, no file splitting, no old section deletion
 
@@ -81,8 +81,8 @@ See [`EVOLUTION.md`](EVOLUTION.md).
 | [`INTEGRATION.md`](INTEGRATION.md) | Integration: hook contract + global deep + aggregate view + auth discovery |
 | [`case-study.md`](case-study.md) | Sanitized case study |
 | [`adapters/claude-code.md`](adapters/claude-code.md) | Claude Code adapter |
-| [`three_layer_memory/`](three_layer_memory/) | **v0.5 Python library**: importable `Memory`/`recall`/`log`/`consolidate`/`init`/`snapshot`/`validate`, zero dependencies, `log`/`consolidate` with `agent` signature param |
-| [`examples/mcp_server.py`](examples/mcp_server.py) | **v0.5 MCP server**: 7 tools, any MCP client connects with zero code, cross-agent shared memory, with agent signature |
+| [`three_layer_memory/`](three_layer_memory/) | **v0.9.0 Python library**: importable `Memory`/`recall`/`log`/`consolidate`/`init`/`snapshot`/`validate`, plus checkpoint (resume) and integrity ledger; zero dependencies, `log`/`consolidate` with `agent` signature param |
+| [`examples/mcp_server.py`](examples/mcp_server.py) | **v0.9.0 MCP server**: 27 tools (core + checkpoint + integrity + cognitive features + sync + revisit), any MCP client connects with zero code, cross-agent shared memory, with agent signature |
 | [`examples/memory_adapter.py`](examples/memory_adapter.py) | CLI (thin wrapper over library) |
 | [`examples/aggregate.py`](examples/aggregate.py) | Cross-project deep-layer aggregation (read-only report) |
 | [`scripts/secret-scan.sh`](scripts/secret-scan.sh) | Pre-push secret scan |
@@ -163,7 +163,7 @@ Any MCP client (Claude Desktop / Cursor / Codex / Windsurf / Cline) connects wit
 }
 ```
 
-7 tools: `three_layer_recall` / `_log` / `_consolidate` / `_snapshot` / `_init` / `_validate` / `_aggregate`.
+27 tools: core `three_layer_recall` / `_log` / `_consolidate` / `_snapshot` / `_init` / `_validate` / `_aggregate`; reliability `_checkpoint_start` / `_checkpoint_heartbeat` / `_checkpoint_step` / `_checkpoint_restore` / `_checkpoint_finish` / `_integrity_attest` / `_integrity_verify`; cognitive `_graph` / `_activate` / `_check_deviation` / `_consolidate_patterns` / `_assess_quality` / `_meta_cognition` / `_transfer` / `_track_predictions` / `_self_correct` / `_revisit`; sync `_sync` / `_oss_sync` / `_auto_sync` (full signatures in `examples/mcp_server.py`).
 **Agents and models are transients, memory persists** — switching agents doesn't lose memory, which is structurally impossible for Mem0/Letta (per-agent runtime).
 
 ### Option C: CLI (5-minute readable paradigm facade)
@@ -185,7 +185,7 @@ Multiple agents writing to the same memory library don't need locks — resolved
 - Surface todo by design only written by single consolidate writer (agent proposes in middle, consolidate merges)
 - recall reads recent INDEX = implicit coordination (agent knows what others just did)
 
-Optional `Memory.claim()` lock is an escape hatch, v0.5 is a stub, real locking deferred to v0.6 when real concurrent conflicts emerge.
+Optional `Memory.claim()` lock remains an escape-hatch stub (0.9.0 still has no enforced lock); real locking is deferred until real concurrent conflicts emerge.
 
 ### Configure Global Deep (cross-project memory)
 

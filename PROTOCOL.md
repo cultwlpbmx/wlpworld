@@ -69,7 +69,7 @@
   **线索而非状态机**：恢复时可从中断点续上，也可在产物无效时从头重来。
 
 CLI：`memory_adapter.py checkpoint start|heartbeat|step|restore|finish`；
-MCP：`three_layer_checkpoint_*`；库：`Memory.start_checkpoint/heartbeat/complete_step/finish/restore`。
+MCP：`three_layer_checkpoint_*`；库：`Memory.start_checkpoint/heartbeat/complete_step/finish_checkpoint/restore_checkpoint`。
 
 ---
 

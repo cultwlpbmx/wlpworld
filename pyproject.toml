@@ -27,7 +27,7 @@ dependencies = []
 mcp = ["mcp>=1.0"]
 
 [project.urls]
-Homepage = "https://github.com/cultwlpbmx/three-layer-agent-memory"
+Homepage = "https://github.com/cultwlpbmx/wlpworld"
 
 [tool.setuptools]
 # Ship the templates inside the package so init() scaffolds for pip installs

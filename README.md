@@ -24,7 +24,7 @@
 | 元认知（对自身的反思） | 深层 | `深层/AI深度思考.md` |
 | 工作记忆初始化 | 开机必读协议 | recall 6 步 |
 | 记忆巩固（睡眠期的回放/重写） | 阶段记中层 + 每天更新表层/深层 + **提炼重复模式** | writeback + consolidate |
-| 记忆压缩/归档（防止膨胀） | 中层归档机制 | `中层/archive/`（超阈值压缩为摘要行） |
+| 记忆压缩/归档（防止膨胀） | 中层归档协议（人工/agent 按协议执行，库不自动移动） | `中层/archive/`（超阈值归档为摘要行） |
 | 联想记忆（场景触发相关记忆） | 标签联想回溯 | `--tag` 参数按标签过滤 |
 | 跨项目记忆迁移 | 全局深层库 | `~/.agent-memory/global-deep/` |
 | 元认知边界（知道不知道什么） | 未知与开放问题 | `表层/02-未知与开放问题.md` |
@@ -50,7 +50,7 @@
 │   ├── INDEX-任务流水.md      # 时间线索引，新任务置顶插行
 │   ├── YYYY-MM-DD_<版本或主题>_<简述>.md
 │   ├── _任务模板.md           # 留作复制
-│   └── archive/              # 归档区（超 20 篇后压缩为摘要行）
+│   └── archive/              # 归档区（超 20 篇后按协议归档，库不自动移动）
 └── 深层/                      # 反思。AI 高于人类常规认知的审视。
     └── AI深度思考.md           # 按日期分节追加，不拆文件、不删旧节
 
@@ -98,9 +98,9 @@
 | [`INTEGRATION.md`](INTEGRATION.md) | 集成：hook 契约 + 全局深层库 + 跨项目聚合 + 推送鉴权 |
 | [`_template/`](_template/) | 模板套件（中文，canonical）：含表层/中层/深层 + 未知与开放问题 + archive |
 | [`_template-en/](_template-en/) | 模板套件（英文，Surface/Middle/Deep + 02-unknowns） |
-| [`three_layer_memory/`](three_layer_memory/) | **v0.5 Python library**：importable `Memory`/`recall`/`log`/`consolidate`/`init`/`snapshot`/`validate`，零依赖，`log`/`consolidate` 含 `agent` 签名参数 |
+| [`three_layer_memory/`](three_layer_memory/) | **v0.9.0 Python library**：importable `Memory`/`recall`/`log`/`consolidate`/`init`/`snapshot`/`validate`，外加断点续传（checkpoint）与完整性账本（integrity）；零依赖，`log`/`consolidate` 含 `agent` 签名参数 |
 | [`examples/memory_adapter.py`](examples/memory_adapter.py) | CLI（5 分钟读懂的范式门面）：薄包装库，含 `recall --tag` 联想回溯 |
-| [`examples/mcp_server.py`](examples/mcp_server.py) | **v0.5 MCP server**：7 个 tool，任何 MCP client 零代码接入，跨 agent 共享同一份记忆，含 agent 签名 |
+| [`examples/mcp_server.py`](examples/mcp_server.py) | **v0.9.0 MCP server**：27 个 tool（核心读写 + checkpoint + integrity + 认知功能 + 同步 + revisit），任何 MCP client 零代码接入，跨 agent 共享同一份记忆，含 agent 签名 |
 | [`examples/aggregate.py`](examples/aggregate.py) | 跨项目深层聚合 CLI：只读报告，按时间线/隐患/跨项目重复主题聚类 |
 | [`scripts/secret-scan.sh`](scripts/secret-scan.sh) | 推送前密钥扫描（防止把真实密钥推公开） |
 | [`.github/workflows/secret-scan.yml`](.github/workflows/secret-scan.yml) | 可选 CI：每次 push/PR 自动跑密钥扫描 |
@@ -181,7 +181,7 @@ python examples/mcp_server.py       # stdio MCP server
 }
 ```
 
-7 个 tool：`three_layer_recall` / `_log` / `_consolidate` / `_snapshot` / `_init` / `_validate` / `_aggregate`。
+27 个 tool：核心 `three_layer_recall` / `_log` / `_consolidate` / `_snapshot` / `_init` / `_validate` / `_aggregate`；可靠性 `_checkpoint_start` / `_checkpoint_heartbeat` / `_checkpoint_step` / `_checkpoint_restore` / `_checkpoint_finish` / `_integrity_attest` / `_integrity_verify`；认知 `_graph` / `_activate` / `_check_deviation` / `_consolidate_patterns` / `_assess_quality` / `_meta_cognition` / `_transfer` / `_track_predictions` / `_self_correct` / `_revisit`；同步 `_sync` / `_oss_sync` / `_auto_sync`（完整签名见 `examples/mcp_server.py`）。
 **agent 和模型都是过客，记忆是常驻**——切 agent 不丢记忆，这是 Mem0/Letta（per-agent runtime）结构上做不了的事。
 
 ### 方式 C：CLI（5 分钟能读懂的范式门面）
@@ -203,7 +203,7 @@ python examples/memory_adapter.py snapshot /path/to/my-project-memory out.html
 - 表层 todo by design 只由 consolidate 单写者改（agent 在中层提议，consolidate 合并）
 - recall 读最近 INDEX = 隐式协调（agent 知道别人刚做了什么）
 
-可选 `Memory.claim()` 锁是 escape hatch，v0.5 是 stub，等真实并发冲突了 v0.6 再实现。
+可选 `Memory.claim()` 锁仍是 escape hatch stub（0.9.0 仍未实现强制锁），等真实并发冲突再实现；日常并发已由唯一命名、原子追加与单写者表层消解。
 
 ### 配置全局深层（跨项目记忆）
 

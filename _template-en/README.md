@@ -16,7 +16,7 @@ layout your team prefers (see `../SCHEMA.md` → "Localization").
 ├── Middle/
 │   ├── INDEX-task-log.md
 │   ├── _task-template.md        # keep for copying, don't delete
-│   └── archive/                 # archived records (after 20+ entries)
+│   └── archive/                 # archived records (after 20+ entries; per protocol, manual/agent-run)
 └── Deep/
     └── AI-deep-reflection.md
 ```

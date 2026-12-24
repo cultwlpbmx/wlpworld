@@ -56,7 +56,7 @@ Claude Code 没有"任务完成/每天结束"的内置 hook 触发器，但有�
 
 ### 断点续传在 Claude Code 上（防额度断档丢进度）
 
-`Stop` hook 每轮触发，调一个薄脚本 `tools/checkpoint_hook.py`：定位当前活跃项目库 →
+`Stop` hook 每轮触发，调一个薄脚本（**本机自备**，示例路径 `~/.claude/hooks/checkpoint_hook.py`；本仓库不内置该脚本，按下方契约自备）：定位当前活跃项目库 →
 若有 in-progress checkpoint → `heartbeat(...)` 并把**本轮最后一条 assistant 消息摘要**
 写进 `reasoning_snapshot`。于是"额度用完了"的那一刻，进度已经落盘——
 下次开机检查点 1 第 0 步读 `.progress/checkpoint.json`，即可从中断点续上。

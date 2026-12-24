@@ -62,7 +62,7 @@ skill 让 agent 在节点处**一次调用完成纪律**，而不是靠记得"�
     "command": "python <hook_dir>/checkpoint_hook.py", "timeout": 10 } ] } ] } }
 ```
 
-脚本（`hooks/checkpoint_hook.py`，本机示例）做四件事：
+脚本（本机示例 `hooks/checkpoint_hook.py`，本仓库不内置；`command` 填你本机实际路径）做四件事：
 1. 读 stdin 的 hook JSON，取 `transcript_path`（读会话 JSONL）+ `cwd` + `session_id`；
 2. 从 transcript 抽**首条 user 文本**为 task、**末条 assistant 文本**为 `reasoning_snapshot`；
 3. **按 `cwd` 子串映射到项目库**（`library_map.json`，多项目各写各的库）；无映射用默认库；
