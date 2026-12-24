@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -60,9 +61,16 @@ class SyncVersion:
             "device_id": self.device_id,
             "files_hash": files_hash,
         }
-        tmp = self.path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, self.path)
+        tmp = self.path.with_name(f"{self.path.name}.tmp.{os.getpid()}.{time.time_ns()}")
+        try:
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, self.path)
+        finally:
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
         return data
 
     def read_remote(self, syncer: OSSSync) -> dict:
@@ -112,7 +120,7 @@ class AutoSync:
         auto_pull: bool = True,
         auto_push: bool = True,
         api_key: str = "",
-        cloud_server: str = "http://47.94.246.86:8088",
+        cloud_server: str = "https://wlpworld.com",
     ):
         self.memory = memory
         self.device_id = device_id
@@ -149,8 +157,9 @@ class AutoSync:
     def _verify_api_key(self):
         try:
             import urllib.request, json as _json
-            url = f"{self.cloud_server}/api/auth/verify?api_key={self.api_key}"
-            with urllib.request.urlopen(url, timeout=10) as resp:
+            url = f"{self.cloud_server}/api/auth/verify"
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.api_key}"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 return _json.loads(resp.read().decode("utf-8"))
         except Exception:
             return None
@@ -160,15 +169,19 @@ class AutoSync:
             return {"error": "no api_key"}
         try:
             import urllib.request, json as _json
+            # NOTE: the current server sync endpoints still require ?api_key=;
+            # sending it over HTTPS (default cloud_server) avoids plaintext leak.
+            # Once the server accepts Authorization for sync too, drop the query.
             url = f"{self.cloud_server}/api/user/project/{self.memory.root.name}/sync/{direction}?api_key={self.api_key}"
-            req = urllib.request.Request(url, method="POST")
+            req = urllib.request.Request(url, method="POST",
+                                         headers={"Authorization": f"Bearer {self.api_key}"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return _json.loads(resp.read().decode("utf-8"))
         except Exception as e:
             return {"error": str(e)}
 
     def _maybe_pull(self):
-        """Pull from OSS if remote version > local."""
+        """Pull from OSS (or cloud server in api_key-only mode) if configured."""
         if not self.auto_pull:
             return
         if self.syncer:
@@ -176,22 +189,22 @@ class AutoSync:
             remote_v = self.version.read_remote(self.syncer)
             if remote_v.get("version", 0) > local_v.get("version", 0):
                 self.syncer.pull(self.memory.root)
-        elif self.api_key:
+        elif self.api_key and self._user_info:
             self._cloud_sync("pull")
-        return
-        remote_v = self.version.read_remote(self.syncer)
-        if remote_v.get("version", 0) > local_v.get("version", 0):
-            self.syncer.pull(self.memory.root)
 
     def _maybe_push(self):
-        """Push to OSS after local write."""
-        if not self.syncer or not self.auto_push:
+        """Push after local write (OSS mode, or cloud-server api_key-only mode)."""
+        if not self.auto_push:
             return
-        local_v = self.version.read_local()
-        new_version = local_v.get("version", 0) + 1
-        files_hash = SyncVersion.compute_hash(self.memory.root)
-        self.syncer.push(self.memory.root, delete_remote_orphans=True)
-        self.version.write_remote(self.syncer, new_version, files_hash)
+        if self.syncer:
+            local_v = self.version.read_local()
+            new_version = local_v.get("version", 0) + 1
+            files_hash = SyncVersion.compute_hash(self.memory.root)
+            self.syncer.push(self.memory.root, delete_remote_orphans=True)
+            self.version.write_remote(self.syncer, new_version, files_hash)
+        elif self.api_key and self._user_info:
+            # 2026-12-24: api_key-only mode (README Pro example) never pushed.
+            self._cloud_sync("push")
 
     # === proxied Memory methods ===
 
@@ -224,13 +237,15 @@ class AutoSync:
     # === sync-specific methods ===
 
     def force_pull(self):
-        """Manually pull from OSS regardless of version."""
+        """Manually pull from OSS/cloud regardless of version."""
         if self.syncer:
             return self.syncer.pull(self.memory.root)
+        if self.api_key and self._user_info:
+            return self._cloud_sync("pull")
         return {"error": "no syncer configured"}
 
     def force_push(self):
-        """Manually push to OSS."""
+        """Manually push to OSS/cloud."""
         if self.syncer:
             result = self.syncer.push(self.memory.root, delete_remote_orphans=True)
             local_v = self.version.read_local()
@@ -238,6 +253,8 @@ class AutoSync:
             files_hash = SyncVersion.compute_hash(self.memory.root)
             self.version.write_remote(self.syncer, new_version, files_hash)
             return result
+        if self.api_key and self._user_info:
+            return self._cloud_sync("push")
         return {"error": "no syncer configured"}
 
     def sync_status(self) -> dict:

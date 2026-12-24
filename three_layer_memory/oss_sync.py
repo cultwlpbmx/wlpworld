@@ -70,21 +70,29 @@ def _file_hash(path: Path) -> str:
 
 
 def _should_sync(path: Path, root: Path) -> bool:
-    """Check if a file should be synced to OSS."""
+    """Check if a file should be synced to OSS.
+
+    2026-12-24: SYNC_DIRS was defined but unused, so every `.md`/`.json` anywhere
+    under the library (root README, package.json, secrets.json, …) was uploaded.
+    Only files inside the memory layers / .progress / archive are in scope.
+    """
     # Check extension
     if path.suffix not in SYNC_EXTENSIONS:
         return False
-    # Check if it's inside a sync dir
+    # Check if it's inside the library and inside a sync directory
     try:
         rel = path.relative_to(root)
         parts = rel.parts
     except ValueError:
         return False
+    if not parts:
+        return False
     # Skip files in non-sync directories
     for skip in SKIP_DIRS:
         if skip in parts:
             return False
-    return True
+    # Must live inside one of the declared sync dirs (any ancestor), not at root.
+    return any(part in SYNC_DIRS for part in parts[:-1])
 
 
 class OSSSync:
@@ -117,9 +125,20 @@ class OSSSync:
         return self.prefix + rel_str
 
     def _local_path(self, oss_key: str, root: Path) -> Path:
-        """Convert an OSS key to a local path."""
-        rel = oss_key[len(self.prefix):]
-        return root / rel.replace("/", os.sep)
+        """Convert an OSS key to a local path, refusing traversal outside root."""
+        if not oss_key.startswith(self.prefix):
+            raise ValueError(f"OSS key outside prefix: {oss_key!r}")
+        rel = oss_key[len(self.prefix):].replace("\\", "/")
+        parts = [p for p in rel.split("/") if p not in ("", ".")]
+        if not parts or any(p == ".." for p in parts) or ":" in parts[0]:
+            raise ValueError(f"unsafe OSS key path: {oss_key!r}")
+        root_resolved = root.resolve()
+        target = root_resolved.joinpath(*parts).resolve()
+        try:
+            target.relative_to(root_resolved)
+        except ValueError:
+            raise ValueError(f"OSS key escapes memory root: {oss_key!r}")
+        return target
 
     def push(
         self,
@@ -191,7 +210,11 @@ class OSSSync:
         remote_files = self.list_remote()
 
         for key in remote_files:
-            local_path = self._local_path(key, local_dir)
+            try:
+                local_path = self._local_path(key, local_dir)
+            except ValueError as e:
+                result["errors"].append({"key": key, "error": str(e)})
+                continue
 
             # Skip if local file exists and is identical (by hash)
             if local_path.exists() and not overwrite:

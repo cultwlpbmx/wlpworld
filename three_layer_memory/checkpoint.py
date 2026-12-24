@@ -36,20 +36,33 @@ from pathlib import Path
 from typing import Optional
 
 
-def _progress_dir(project_dir: str | Path) -> Path:
-    """Return the .progress directory, creating it if needed."""
+def _progress_dir(project_dir: str | Path, *, create: bool = True) -> Path:
+    """Return the .progress directory; only create it for write paths.
+
+    `restore_checkpoint()` is part of recall() (a read path) — it must not create
+    `.progress/archive` directories as a side effect of merely reading a library.
+    """
     d = Path(project_dir) / ".progress"
-    d.mkdir(parents=True, exist_ok=True)
-    (d / "archive").mkdir(exist_ok=True)
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "archive").mkdir(exist_ok=True)
     return d
 
 
 def _atomic_write_json(path: Path, data: dict) -> None:
     """Atomically write JSON to avoid corruption on power loss mid-write."""
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    # os.replace is atomic on the same filesystem
-    os.replace(tmp, path)
+    # Unique tmp per writer: a fixed `.json.tmp` races between concurrent heartbeats.
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{time.time_ns()}.{uuid.uuid4().hex[:6]}")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        # os.replace is atomic on the same filesystem
+        os.replace(tmp, path)
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
 
 
 def create_checkpoint(
@@ -183,15 +196,20 @@ def restore_checkpoint(project_dir: str | Path, *, stale_threshold_min: int = 5)
     The caller should inject the returned dict into context as "last session
     was interrupted while doing X, completed Y, remaining Z".
     """
-    d = _progress_dir(project_dir)
+    d = _progress_dir(project_dir, create=False)
     cp_path = d / "checkpoint.json"
     if not cp_path.exists():
         return None
     cp = json.loads(cp_path.read_text(encoding="utf-8"))
-    if cp["status"] != "in_progress":
+    if cp.get("status") != "in_progress":
         return None
-    # check staleness
-    last = datetime.fromisoformat(cp["last_heartbeat"])
+    # check staleness — tolerate naive/legacy timestamps (treat as UTC)
+    try:
+        last = datetime.fromisoformat(cp["last_heartbeat"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
     age_min = (now - last).total_seconds() / 60
     if age_min < stale_threshold_min:

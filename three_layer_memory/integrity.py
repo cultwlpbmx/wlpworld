@@ -89,25 +89,40 @@ def manifest(project_dir: str | Path) -> dict:
     return dict(sorted(files.items()))
 
 
-def _read_ledger(project_dir: str | Path) -> list[dict]:
+def _read_ledger(project_dir: str | Path) -> tuple[list[dict], str | None]:
+    """Read the ledger. Returns (entries, error).
+
+    An unreadable/corrupted line is NOT silently skipped (2026-12-24): returning
+    only the valid prefix let `verify()` report `ok=True` after an attacker or a
+    bug corrupted the tail. Stop at the first bad line and surface the error.
+    """
     p = _ledger_path(project_dir)
     if not p.exists():
-        return []
-    out = []
-    try:
-        for line in p.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                out.append(json.loads(line))
-    except Exception:
-        pass
-    return out
+        return [], None
+    out: list[dict] = []
+    for lineno, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception as e:
+            return out, f"line {lineno}: invalid JSON ({type(e).__name__})"
+        if not isinstance(obj, dict):
+            return out, f"line {lineno}: not a JSON object"
+        out.append(obj)
+    return out, None
 
 
 def attest(project_dir: str | Path, *, agent: str = "unknown", note: str = "") -> dict:
-    """把当前全库清单 + 链哈希作为新的一行追加到账本。返回该行。"""
+    """把当前全库清单 + 链哈希作为新的一行追加到账本。返回该行。
+
+    账本已损坏时拒绝追加（否则会把截断后的错误前缀当成真链继续写）。
+    """
     m = manifest(project_dir)
-    entries = _read_ledger(project_dir)
+    entries, ledger_error = _read_ledger(project_dir)
+    if ledger_error:
+        raise ValueError(f"integrity ledger corrupted: {ledger_error}; refusing to append")
     prev = entries[-1]["chain"] if entries else ""
     chain = _sha256_bytes((prev + _canonical(m)).encode("utf-8"))
     entry = {
@@ -132,7 +147,12 @@ def verify(project_dir: str | Path) -> dict:
           changed:[...], added:[...], deleted:[...]}。
     ok = 链完好 且 无文件被删（"误删"信号）；changed/added 是正常的编辑。
     """
-    entries = _read_ledger(project_dir)
+    entries, ledger_error = _read_ledger(project_dir)
+    if ledger_error:
+        return {"ok": False, "chain_ok": False, "entries": len(entries),
+                "last_attest": entries[-1].get("ts") if entries else None,
+                "changed": [], "added": [], "deleted": [],
+                "ledger_error": ledger_error}
     if not entries:
         return {"ok": True, "chain_ok": True, "entries": 0, "last_attest": None,
                 "changed": [], "added": [], "deleted": [], "note": "no ledger yet"}
@@ -169,6 +189,8 @@ def verify(project_dir: str | Path) -> dict:
 def verify_report(project_dir: str | Path) -> str:
     r = verify(project_dir)
     lines = [f"[integrity] entries={r['entries']} last_attest={r.get('last_attest')}"]
+    if r.get("ledger_error"):
+        lines.append(f"  ledger_error={r['ledger_error']}  ← 账本损坏，校验不可信")
     lines.append(f"  chain_ok={r['chain_ok']}" + ("" if r["chain_ok"] else "  ← 账本被改写（链断）"))
     if r.get("note"):
         lines.append(f"  {r['note']}")

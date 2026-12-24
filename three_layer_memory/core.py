@@ -307,14 +307,16 @@ def _tail_table_rows(path: Path, n: int) -> list[str]:
 
 def _parse_index_row(row: str) -> Optional[dict]:
     """Parse an INDEX table row → {date, file, summary}. Returns None if unparseable."""
-    parts = [c.strip() for c in row.split("|")]
+    # Respect escaped pipes (`\|`) written by _index_prepend for summaries with `|`.
+    parts = [c.strip() for c in re.split(r"(?<!\\)\|", row)]
     # split gives ['', date, filename, summary, ''] — filename is index 2
     if len(parts) < 4:
         return None
     fname = parts[2].strip("`")
     if not fname or fname.startswith("YYYY"):
         return None
-    return {"date": parts[1], "file": fname, "summary": parts[3] if len(parts) > 3 else ""}
+    summary = parts[3].replace("\\|", "|") if len(parts) > 3 else ""
+    return {"date": parts[1], "file": fname, "summary": summary}
 
 
 def _last_deep_section(path: Path) -> str:
@@ -355,6 +357,23 @@ def _atomic_append(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
         f.write(content)
+
+
+_BAD_FILENAME_CHARS_RE = re.compile(r'[\x00-\x1f\\/:*?"<>|]')
+
+
+def _safe_filename_component(value: str, fallback: str = "untitled") -> str:
+    """Make a user/agent-provided string safe as ONE path filename component.
+
+    Security (2026-12-24): `version` used to be interpolated into the middle-layer
+    filename verbatim, so `version="a/../../evil"` could write outside the library.
+    Replace path separators / control chars and strip leading/trailing dots and
+    whitespace; an empty result falls back to a fixed label.
+    """
+    cleaned = _BAD_FILENAME_CHARS_RE.sub("_", str(value or ""))
+    cleaned = re.sub(r"\.{2,}", "_", cleaned)
+    cleaned = cleaned.strip().strip(".")
+    return cleaned or fallback
 
 
 # --- the Memory class ----------------------------------------------------------
@@ -504,8 +523,11 @@ class Memory:
         structural concurrency safety (see roadmap §8).
         """
         today = date.today().isoformat()
-        safe_summary = re.sub(r"[\\/:*?\"<>|]", "_", summary)
-        fname = f"{today}_{version}_{safe_summary}.md"
+        # 2026-12-24 security fix: sanitize BOTH components — `version` was
+        # interpolated verbatim and allowed path traversal out of the library.
+        safe_version = _safe_filename_component(version, "unknown")
+        safe_summary = _safe_filename_component(summary, "task")
+        fname = f"{today}_{safe_version}_{safe_summary}.md"
         task_path = self.p["middle_dir"] / fname
 
         tags_str = " ".join(tags) if tags else ("<#标签1 #标签2>" if not self.is_en else "<#tag1 #tag2>")
@@ -534,11 +556,16 @@ class Memory:
             logger.warning("[writeback] index missing, task file still written")
             return
         text = idx_path.read_text(encoding="utf-8")
-        row = f"| {today} | `{fname}` | {summary} |\n"
-        m = re.search(r"^\|[-: |]+\|\s*$", text, re.MULTILINE)
+        # A markdown table cell cannot contain raw `|` or newlines; escape them so
+        # a summary like "a | b" does not shift columns / break _parse_index_row.
+        display = re.sub(r"\s+", " ", str(summary or "")).strip().replace("|", "\\|") or "(no summary)"
+        row = f"| {today} | `{fname}` | {display} |\n"
+        # Match the separator line INCLUDING its line terminator; inserting right
+        # after it avoids the old `\n` + row + consumed-newline that produced blank
+        # lines and split the table into broken fragments.
+        m = re.search(r"^\|[-: |]+\|[ \t]*\r?\n", text, re.MULTILINE)
         if m:
-            insert_at = m.end()
-            new_text = text[:insert_at] + "\n" + row + text[insert_at:]
+            new_text = text[:m.end()] + row + text[m.end():]
         else:
             new_text = text.rstrip() + "\n" + row
         _atomic_write(idx_path, new_text)
@@ -560,11 +587,16 @@ class Memory:
             agent=agent,
         )
         deep = self.p["deep_file"]
-        if deep.exists():
-            existing = deep.read_text(encoding="utf-8").rstrip()
-            _atomic_write(deep, existing + "\n\n" + section)
-        else:
-            _atomic_write(deep, section)
+        # 2026-12-24: actually use the OS-level append (was read-modify-write —
+        # two concurrent consolidations could lose one whole reflection).
+        sep = ""
+        if deep.exists() and deep.stat().st_size > 0:
+            with open(deep, "rb") as rf:
+                rf.seek(max(0, deep.stat().st_size - 2))
+                tail = rf.read()
+            trailing_newlines = len(tail) - len(tail.rstrip(b"\r\n"))
+            sep = "\n" * max(0, 2 - trailing_newlines)
+        _atomic_append(deep, sep + section.rstrip("\n") + "\n")
         logger.info("[consolidate] appended reflection to %s", deep)
         return deep
 
@@ -650,6 +682,9 @@ class Memory:
         try:
             from .integrity import verify as _integrity_verify
             iv = _integrity_verify(self.root)
+            if iv.get("ledger_error"):
+                v.append("ERROR: integrity ledger corrupted — "
+                         f"{iv['ledger_error']}; chain verification cannot be trusted")
             if not iv.get("chain_ok", True):
                 v.append("ERROR: integrity ledger chain broken — a past attest line was "
                          "edited/deleted (tamper evidence). See .integrity/ledger.jsonl")

@@ -188,13 +188,15 @@ def assess_reflections(project_dir: str | Path) -> dict:
     m = Memory(project_dir)
     deep_path = m.p["deep_file"]
     if not deep_path.exists():
-        return {"sections": [], "total_sections": 0, "average_score": 0, "degraded_sections": []}
+        return {"sections": [], "total_sections": 0, "average_score": 0,
+                "degraded_sections": [], "degraded_count": 0}
 
     text = deep_path.read_text(encoding="utf-8")
     # Split by ## YYYY-MM-DD
     parts = re.split(r"## (\d{4}-\d{2}-\d{2})", text)
     if len(parts) < 3:
-        return {"sections": [], "total_sections": 0, "average_score": 0, "degraded_sections": []}
+        return {"sections": [], "total_sections": 0, "average_score": 0,
+                "degraded_sections": [], "degraded_count": 0}
 
     sections: list[dict] = []
     for i in range(1, len(parts), 2):

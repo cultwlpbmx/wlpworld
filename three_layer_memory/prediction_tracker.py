@@ -148,7 +148,8 @@ def track_predictions(project_dir: str | Path) -> dict:
     m = Memory(project_dir)
     deep_path = m.p["deep_file"]
     if not deep_path.exists():
-        return {"total_predictions": 0, "predictions": []}
+        return {"total_predictions": 0, "confirmed": 0, "falsified": 0, "touched": 0,
+                "unverified": 0, "predictions": [], "falsified_predictions": []}
 
     deep_text = deep_path.read_text(encoding="utf-8")
     predictions = _extract_predictions(deep_text)
@@ -156,7 +157,8 @@ def track_predictions(project_dir: str | Path) -> dict:
     # Load all middle-layer records (sorted by date)
     mid_dir = m.p["middle_dir"]
     records: list[dict] = []
-    for f in sorted(mid_dir.iterdir()):
+    middle_files = sorted(mid_dir.iterdir()) if mid_dir.is_dir() else []
+    for f in middle_files:
         if f.suffix == ".md" and not f.name.startswith("_") and not f.name.startswith("INDEX"):
             date_match = re.match(r"(\d{4}-\d{2}-\d{2})", f.name)
             date_str = date_match.group(1) if date_match else ""

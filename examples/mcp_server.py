@@ -33,6 +33,7 @@ Wire into Claude Desktop / Cursor / Codex by adding to their MCP config:
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -638,9 +639,6 @@ def three_layer_auto_sync(project_dir: str, action: str = "status",
         return m.force_pull()
 
 
-if __name__ == "__main__":
-    mcp.run()
-
 @mcp.tool()
 def three_layer_revisit(project_dir: str, min_age_days: int = 30) -> dict:
     """L2 revisit: find watchpoints (观察哨/预测/证伪) that time has buried.
@@ -659,3 +657,7 @@ def three_layer_revisit(project_dir: str, min_age_days: int = 30) -> dict:
         "unrevisited": r["unrevisited"][:20],
         "report": revisit_report(project_dir, min_age_days=min_age_days),
     }
+
+
+if __name__ == "__main__":
+    mcp.run()
