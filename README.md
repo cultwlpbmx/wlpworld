@@ -240,21 +240,15 @@ echo "# Global reflection" > ~/.agent-memory/global-deep/global-reflection.md
 
 ## 商业化
 
-本项目提供云端服务，让 AI agent 跨设备、跨 agent 共享记忆：
+当前 wlpworld 全部功能免费开放，没有付费套餐、没有自动续费（相关经营许可仍在办理，付费功能暂未开放）。未来如开通付费方案，会提前公示价格、功能范围与计费方式。
 
-| 功能 | 免费 | Pro ¥9.9/月（¥99/年） | Team ¥49/月（¥499/年） |
-|---|---|---|---|
-| 本地库 + CLI | ✅ | ✅ | ✅ |
-| GitHub 代码仓库 | ✅ | ✅ | ✅ |
-| OSS 云端同步 | ❌ | ✅ | ✅ |
-| 自动同步（agent 无感知） | ❌ | ✅ | ✅ |
-| Web 控制台 | ❌ | ✅ | ✅ |
-| MCP server | 本地 | ✅ | ✅ |
-| 多用户协作 | ❌ | ❌ | ✅ |
-| 跨项目知识迁移 | ❌ | ❌ | ✅ |
-| 元元认知 + 预测验证 | ❌ | ❌ | ✅ |
-| 项目数 | 3 | 20 | 无限 |
-| 存储空间 | - | 2GB | 10GB |
+| 能力 | 当前状态 |
+|---|---|
+| 本地库 + CLI + MCP server | ✅ 免费 |
+| OSS 云端同步 / 自动同步 | ✅ 免费 |
+| Web 控制台 | ✅ 免费 |
+| 多用户协作 / 跨项目知识迁移 / 元元认知 + 预测验证 | ✅ 免费 |
+| 项目数 / 存储空间 | 不限项目数 / 10GB |
 
 **使用方式**：
 
@@ -262,11 +256,11 @@ echo "# Global reflection" > ~/.agent-memory/global-deep/global-reflection.md
 from three_layer_memory import Memory
 from three_layer_memory.auto_sync import AutoSync
 
-# 免费用户（本地）
+# 本地使用
 m = Memory("/path/to/project-memory")
 r = m.recall()
 
-# Pro 用户（云端同步）
+# 云端同步（当前全部免费）
 m = AutoSync(Memory("/path/to/project"),
     api_key="tlam_sk_xxxx",
     device_id="my-laptop")

@@ -222,21 +222,15 @@ A third model family (zcode / GLM-5.3, never before exposed to this project), gi
 
 ## Commercial
 
-Cloud services for cross-device and cross-agent memory sharing:
+All wlpworld features are currently free — there are no paid plans and no auto-renewal (paid subscriptions are not open while the relevant business licence is being processed). If paid plans launch in the future, pricing, scope and billing will be announced in advance.
 
-| Feature | Free | Pro ¥9.9/mo (¥99/yr) | Team ¥49/mo (¥499/yr) |
-|---|---|---|---|
-| Local library + CLI | ✅ | ✅ | ✅ |
-| GitHub code repo | ✅ | ✅ | ✅ |
-| OSS cloud sync | ❌ | ✅ | ✅ |
-| Auto-sync (agent-transparent) | ❌ | ✅ | ✅ |
-| Web console | ❌ | ✅ | ✅ |
-| MCP server | local | ✅ | ✅ |
-| Multi-user collaboration | ❌ | ❌ | ✅ |
-| Cross-project transfer | ❌ | ❌ | ✅ |
-| Meta-cognition + prediction | ❌ | ❌ | ✅ |
-| Projects | 3 | 20 | unlimited |
-| Storage | - | 2GB | 10GB |
+| Capability | Current status |
+|---|---|
+| Local library + CLI + MCP server | ✅ Free |
+| OSS cloud sync / auto-sync | ✅ Free |
+| Web console | ✅ Free |
+| Multi-user collaboration / cross-project transfer / meta-cognition + prediction | ✅ Free |
+| Projects / storage | Unlimited projects / 10GB |
 
 **Usage:**
 
@@ -244,11 +238,11 @@ Cloud services for cross-device and cross-agent memory sharing:
 from three_layer_memory import Memory
 from three_layer_memory.auto_sync import AutoSync
 
-# Free user (local)
+# Local use
 m = Memory("/path/to/project-memory")
 r = m.recall()
 
-# Pro user (cloud sync)
+# Cloud sync (currently all free)
 m = AutoSync(Memory("/path/to/project"),
     api_key="tlam_sk_xxxx",
     device_id="my-laptop")
