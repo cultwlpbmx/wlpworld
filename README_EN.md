@@ -22,9 +22,13 @@ A **universal long-memory paradigm for any AI agent**. It takes "memory" out of 
 
 It is not a database, not RAG, not a vector store. It is the **minimal persistable form of a cognitive architecture**:
 
+## Patch 0.9.1
+
+- **MCP server supports `mcp` 2.x**: 2.x renamed `FastMCP` to `MCPServer`; `examples/mcp_server.py` now imports and runs on both 1.x and 2.x (covered by CI on both). `pip install "wlpworld[mcp]"` no longer crashes on fresh environments after 2026-12-25.
+
 ## What's New in 0.9.0
 
-- **`pip install wlpworld` now ships 0.9.0** — the first PyPI release with the full reliability layer.
+- **`pip install wlpworld` now ships 0.9.1** — the first PyPI release series with the full reliability layer.
 - **Resume checkpoints** (`.progress/checkpoint.json`): an interrupted session (quota, disconnect, killed process) is recovered automatically on the next `recall()`. In Claude Code a `Stop` hook can heartbeat every turn.
 - **Integrity ledger** (`.integrity/ledger.jsonl`): append-only SHA-256 hash chain over the memory files; `integrity_verify()` detects silent changes, deletions, and rewritten history.
 - **27 MCP tools** (core + checkpoint + integrity + cognitive features + OSS/GitHub sync + revisit) so Claude Code, Codex and Cursor can share one memory library.

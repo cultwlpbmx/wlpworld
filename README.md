@@ -129,9 +129,13 @@
 
 **诚实的边界**：本范式只强制**机制**（何时读/写哪一层、用哪个模板），**不强制反思质量**。深层四节写得多深，取决于模型反思能力——**模型越弱，进化越慢**。弱模型会把深层写成流水账，进化闭环退化为"记日记"。提炼协议（N≥2 才提炼、证据链强制）是对策，但不是根治——它防"随意提炼"，不防"提炼不出"。它不与 RAG/向量检索冲突——后者解决"找相关知识"，本范式解决"保持方向与自我"，可叠加。全局深层、标签、归档、未知区都是**可选增强**，核心四条不变约束不变。
 
+## 0.9.1 补丁
+
+- **MCP server 兼容 `mcp` 2.x**：2.x 将 `FastMCP` 改名为 `MCPServer`，`examples/mcp_server.py` 现在 1.x / 2.x 都能导入运行（CI 双版本覆盖）。`pip install "wlpworld[mcp]"` 在 2026-12-25 之后的新环境不再报错。
+
 ## 0.9.0 新增
 
-- **`pip install wlpworld` 现在安装的是 0.9.0**——首个带完整可靠性层的 PyPI 正式版本。
+- **`pip install wlpworld` 现在安装的是 0.9.1**——首个带完整可靠性层的 PyPI 正式版本系列。
 - **断点续传**（`.progress/checkpoint.json`）：额度耗尽 / 断线 / 进程被杀后，下次 `recall()` 自动恢复未竟进度；Claude Code 可用 `Stop` hook 每轮自动 heartbeat。
 - **完整性账本**（`.integrity/ledger.jsonl`）：append-only SHA-256 哈希链；`integrity_verify()` 检出静默改动、误删与历史被改写。
 - **27 个 MCP tool**（核心 + checkpoint + integrity + 认知功能 + OSS/GitHub 同步 + revisit），Claude Code / Codex / Cursor 共享同一份记忆库。
