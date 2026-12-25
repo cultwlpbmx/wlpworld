@@ -24,3 +24,17 @@ jobs:
         run: pip install -e ".[mcp]" pytest
       - name: Run tests
         run: pytest -q
+
+  pytest-mcp1:
+    # The matrix above resolves the latest mcp (2.x); this job pins 1.x so the
+    # FastMCP / MCPServer compatibility import in examples/mcp_server.py stays covered.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install package + MCP 1.x + pytest
+        run: pip install -e ".[mcp]" "mcp<2" pytest
+      - name: Run tests
+        run: pytest -q

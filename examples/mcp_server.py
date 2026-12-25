@@ -40,7 +40,10 @@ from pathlib import Path
 # Make the library importable when running the script directly from a checkout
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.fastmcp import FastMCP
+except ImportError:  # mcp >= 2 renamed FastMCP -> MCPServer (same tool()/run() API)
+    from mcp.server.mcpserver import MCPServer as FastMCP
 
 from three_layer_memory import Memory, init as init_lib
 from three_layer_memory.snapshot import snapshot as snapshot_lib
